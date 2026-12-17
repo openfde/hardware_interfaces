@@ -27,9 +27,15 @@ namespace implementation {
 
 std::vector<std::unique_ptr<ThreadFuncArgs>> Gnss::sThreadFuncArgsList;
 sp<IGnssCallback> Gnss::sGnssCbIface = nullptr;
+std::mutex Gnss::sGnssCbIfaceMutex;
 bool Gnss::sInterfaceExists = false;
 bool Gnss::sWakelockHeldGnss = false;
 bool Gnss::sWakelockHeldFused = false;
+
+sp<IGnssCallback> Gnss::getGnssCbIface() {
+    std::lock_guard<std::mutex> lock(sGnssCbIfaceMutex);
+    return sGnssCbIface;
+}
 
 GpsCallbacks Gnss::sGnssCb = {
     .size = sizeof(GpsCallbacks),
@@ -69,7 +75,8 @@ Gnss::~Gnss() {
 }
 
 void Gnss::locationCb(GpsLocation* location) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
@@ -80,14 +87,15 @@ void Gnss::locationCb(GpsLocation* location) {
     }
 
     android::hardware::gnss::V1_0::GnssLocation gnssLocation = convertToGnssLocation(location);
-    auto ret = sGnssCbIface->gnssLocationCb(gnssLocation);
+    auto ret = cb->gnssLocationCb(gnssLocation);
     if (!ret.isOk()) {
         ALOGE("%s: Unable to invoke callback", __func__);
     }
 }
 
 void Gnss::statusCb(GpsStatus* gnssStatus) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
@@ -100,14 +108,15 @@ void Gnss::statusCb(GpsStatus* gnssStatus) {
     IGnssCallback::GnssStatusValue status =
             static_cast<IGnssCallback::GnssStatusValue>(gnssStatus->status);
 
-    auto ret = sGnssCbIface->gnssStatusCb(status);
+    auto ret = cb->gnssStatusCb(status);
     if (!ret.isOk()) {
         ALOGE("%s: Unable to invoke callback", __func__);
     }
 }
 
 void Gnss::gnssSvStatusCb(GnssSvStatus* status) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
@@ -145,7 +154,7 @@ void Gnss::gnssSvStatusCb(GnssSvStatus* status) {
         svStatus.gnssSvList[i] = gnssSvInfo;
     }
 
-    auto ret = sGnssCbIface->gnssSvStatusCb(svStatus);
+    auto ret = cb->gnssSvStatusCb(svStatus);
     if (!ret.isOk()) {
         ALOGE("%s: Unable to invoke callback", __func__);
     }
@@ -174,7 +183,8 @@ enum SvidValues : uint16_t {
  * being deprecated and is no longer part of the GNSS interface.
  */
 void Gnss::gpsSvStatusCb(GpsSvStatus* svInfo) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
@@ -248,33 +258,35 @@ void Gnss::gpsSvStatusCb(GpsSvStatus* svInfo) {
         }
     }
 
-    auto ret = sGnssCbIface->gnssSvStatusCb(svStatus);
+    auto ret = cb->gnssSvStatusCb(svStatus);
     if (!ret.isOk()) {
         ALOGE("%s: Unable to invoke callback", __func__);
     }
 }
 
 void Gnss::nmeaCb(GpsUtcTime timestamp, const char* nmea, int length) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
 
     android::hardware::hidl_string nmeaString;
     nmeaString.setToExternal(nmea, length);
-    auto ret = sGnssCbIface->gnssNmeaCb(timestamp, nmeaString);
+    auto ret = cb->gnssNmeaCb(timestamp, nmeaString);
     if (!ret.isOk()) {
         ALOGE("%s: Unable to invoke callback", __func__);
     }
 }
 
 void Gnss::setCapabilitiesCb(uint32_t capabilities) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
 
-    auto ret = sGnssCbIface->gnssSetCapabilitesCb(capabilities);
+    auto ret = cb->gnssSetCapabilitesCb(capabilities);
     if (!ret.isOk()) {
         ALOGE("%s: Unable to invoke callback", __func__);
     }
@@ -317,7 +329,8 @@ void Gnss::updateWakelock() {
     // counted.
     static bool sWakelockHeld = false;
 
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
@@ -327,7 +340,7 @@ void Gnss::updateWakelock() {
             ALOGI("%s: GNSS HAL Wakelock acquired due to gps: %d, fused: %d", __func__,
                     sWakelockHeldGnss, sWakelockHeldFused);
             sWakelockHeld = true;
-            auto ret = sGnssCbIface->gnssAcquireWakelockCb();
+            auto ret = cb->gnssAcquireWakelockCb();
             if (!ret.isOk()) {
                 ALOGE("%s: Unable to invoke callback", __func__);
             }
@@ -341,7 +354,7 @@ void Gnss::updateWakelock() {
             ALOGW("%s: GNSS HAL Wakelock released, duplicate request", __func__);
         }
         sWakelockHeld = false;
-        auto ret = sGnssCbIface->gnssReleaseWakelockCb();
+        auto ret = cb->gnssReleaseWakelockCb();
         if (!ret.isOk()) {
             ALOGE("%s: Unable to invoke callback", __func__);
         }
@@ -349,12 +362,13 @@ void Gnss::updateWakelock() {
 }
 
 void Gnss::requestUtcTimeCb() {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
 
-    auto ret = sGnssCbIface->gnssRequestTimeCb();
+    auto ret = cb->gnssRequestTimeCb();
     if (!ret.isOk()) {
             ALOGE("%s: Unable to invoke callback", __func__);
     }
@@ -365,7 +379,8 @@ pthread_t Gnss::createThreadCb(const char* name, void (*start)(void*), void* arg
 }
 
 void Gnss::setSystemInfoCb(const LegacyGnssSystemInfo* info) {
-    if (sGnssCbIface == nullptr) {
+    sp<IGnssCallback> cb = getGnssCbIface();
+    if (cb == nullptr) {
         ALOGE("%s: GNSS Callback Interface configured incorrectly", __func__);
         return;
     }
@@ -379,7 +394,7 @@ void Gnss::setSystemInfoCb(const LegacyGnssSystemInfo* info) {
         .yearOfHw = info->year_of_hw
     };
 
-    auto ret = sGnssCbIface->gnssSetSystemInfoCb(gnssInfo);
+    auto ret = cb->gnssSetSystemInfoCb(gnssInfo);
     if (!ret.isOk()) {
             ALOGE("%s: Unable to invoke callback", __func__);
     }
@@ -401,12 +416,15 @@ Return<bool> Gnss::setCallback(const sp<IGnssCallback>& callback)  {
         return false;
     }
 
-    if (sGnssCbIface != NULL) {
-        ALOGW("%s called more than once. Unexpected unless test.", __func__);
-        sGnssCbIface->unlinkToDeath(mDeathRecipient);
+    {
+        std::lock_guard<std::mutex> lock(sGnssCbIfaceMutex);
+        if (sGnssCbIface != NULL) {
+            ALOGW("%s called more than once. Unexpected unless test.", __func__);
+            sp<IGnssCallback> oldCb = sGnssCbIface;
+            oldCb->unlinkToDeath(mDeathRecipient);
+        }
+        sGnssCbIface = callback;
     }
-
-    sGnssCbIface = callback;
     callback->linkToDeath(mDeathRecipient, 0 /*cookie*/);
 
     // If this was received in the past, send it up again to refresh caller.
@@ -732,7 +750,10 @@ void Gnss::handleHidlDeath() {
      * This has died, so close it off in case (race condition) callbacks happen
      * before HAL processes above messages.
      */
-    sGnssCbIface = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(sGnssCbIfaceMutex);
+        sGnssCbIface = nullptr;
+    }
 }
 
 IGnss* HIDL_FETCH_IGnss(const char* /* hal */) {
