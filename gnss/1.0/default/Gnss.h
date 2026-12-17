@@ -33,6 +33,7 @@
 #include <hardware/fused_location.h>
 #include <hardware/gps.h>
 #include <hidl/Status.h>
+#include <mutex>
 
 namespace android {
 namespace hardware {
@@ -166,6 +167,10 @@ class Gnss : public IGnss {
 
     const GpsInterface* mGnssIface = nullptr;
     static sp<IGnssCallback> sGnssCbIface;
+    // Protects sGnssCbIface: legacy HAL callbacks may run on arbitrary threads
+    // while the HIDL client registers or dies on the service thread.
+    static std::mutex sGnssCbIfaceMutex;
+    static sp<IGnssCallback> getGnssCbIface();
     static std::vector<std::unique_ptr<ThreadFuncArgs>> sThreadFuncArgsList;
     static bool sInterfaceExists;
 
