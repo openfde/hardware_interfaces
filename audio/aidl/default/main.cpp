@@ -77,7 +77,7 @@ int main() {
     LOG(INFO) << "Init for Audio AIDL HAL";
     char property[PROPERTY_VALUE_MAX];
 
-    if (property_get("openfde.pulse_runtime_path", property, "/run/user/1000/pulse") > 0) {
+    if (property_get("vendor.sys.pulse_runtime", property, "/run/user/1000/pulse") > 0) {
         setenv("PULSE_RUNTIME_PATH", property, 1);
     }
     AudioPolicyConfigXmlConverter audioPolicyConverter{

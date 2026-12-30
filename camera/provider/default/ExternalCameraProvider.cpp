@@ -268,7 +268,7 @@ void ExternalCameraProvider::deviceRemoved(const char* devName) {
             if (!isShadow) {
                 const std::string devId = "d" + std::to_string(cameraId);
                 char cameraInfo[PROPERTY_VALUE_MAX];
-                property_get("fde.camera.info", cameraInfo, "none");
+                property_get("vendor.camera.profile", cameraInfo, "none");
                 const std::string rawStr(cameraInfo);
                 if (rawStr.find("none") == std::string::npos
                     && rawStr.find(devId) != std::string::npos) {
@@ -290,11 +290,11 @@ void ExternalCameraProvider::deviceRemoved(const char* devName) {
                     if (result.empty()) {
                         result = "none";
                     }
-                    if (property_set("fde.camera.info", result.c_str())) {
-                        ALOGE("%s: property_set fde.camera.info failed", __FUNCTION__);
+                    if (property_set("vendor.camera.profile", result.c_str())) {
+                        ALOGE("%s: property_set vendor.camera.profile failed", __FUNCTION__);
                     }
                     const std::string resolutionsProp =
-                            "fde.camera.info." + std::to_string(cameraId);
+                            "vendor.camera.profile." + std::to_string(cameraId);
                     if (property_set(resolutionsProp.c_str(), "none")) {
                         ALOGE("%s: property_set %s failed", __FUNCTION__, resolutionsProp.c_str());
                     }
@@ -330,9 +330,9 @@ void ExternalCameraProvider::updateAttachedCameras() {
     }
     closedir(devdir);
     char cameraInfo[PROPERTY_VALUE_MAX];
-    property_get("fde.camera.info", cameraInfo, "nonenone");
+    property_get("vendor.camera.profile", cameraInfo, "nonenone");
     if (strcmp(cameraInfo, "nonenone") == 0) {
-        property_set("fde.camera.info", "none");
+        property_set("vendor.camera.profile", "none");
     }
 }
 

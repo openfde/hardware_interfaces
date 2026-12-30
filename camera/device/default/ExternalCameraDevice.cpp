@@ -791,23 +791,23 @@ status_t ExternalCameraDevice::initOutputCharsKeysByFormat(
         }
     }
     if (!resolutions.empty()) {
-        std::string resolutionsProp = "fde.camera.info." + std::to_string(mId);
+        std::string resolutionsProp = "vendor.camera.profile." + std::to_string(mId);
         if (property_set(resolutionsProp.c_str(), resolutions.c_str())) {
             ALOGE("%s: property_set %s failed", __FUNCTION__, resolutionsProp.c_str());
         }
 
         std::string addId = "d" + std::to_string(mId);
         char cameraInfo[PROPERTY_VALUE_MAX];
-        property_get("fde.camera.info", cameraInfo, "none");
+        property_get("vendor.camera.profile", cameraInfo, "none");
         std::string rawStr(cameraInfo);
         if (rawStr.find("none") != std::string::npos) {
-            if (property_set("fde.camera.info",  addId.c_str())) {
-                ALOGE("%s: property_set fde.camera.info failed", __FUNCTION__);
+            if (property_set("vendor.camera.profile",  addId.c_str())) {
+                ALOGE("%s: property_set vendor.camera.profile failed", __FUNCTION__);
             }
         } else {
             if (rawStr.find(addId) == std::string::npos) {
-                if (property_set("fde.camera.info", (rawStr + ";" + addId).c_str())) {
-                    ALOGE("%s: property_set fde.camera.info failed", __FUNCTION__);
+                if (property_set("vendor.camera.profile", (rawStr + ";" + addId).c_str())) {
+                    ALOGE("%s: property_set vendor.camera.profile failed", __FUNCTION__);
                 }
             }
         }
